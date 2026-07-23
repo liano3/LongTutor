@@ -3,19 +3,20 @@
 Code and data utilities for the paper **“LongTutor: Benchmarking Large Language Models for Long-term Personalized Tutoring”**.
 
 This repository contains:
+
 - JSONL datasets (student interaction sequences, question banks, and evaluation annotations)
 - Scripts to build history features, generate benchmark test cases, run AI-tutor inference, and compute evaluation metrics
 
 ## Repository Layout
 
 - `data/`
-	- `MOOCRadar/` and `XES3G5M/`: processed datasets and intermediate artifacts
-	- Common files you will see:
-		- `sequences.jsonl` / `sequences_long.jsonl`: per-student interaction sequences
-		- `questions.jsonl`: question metadata
-		- `history_features_lastq*.jsonl`: per-sample “current question + history + features” inputs for LLMs
-		- `pipeline_an*.jsonl`: benchmark test cases / annotations
-		- `human_an_updated.jsonl`: human reference annotations (gold)
+  - `MOOCRadar/` and `XES3G5M/`: processed datasets and intermediate artifacts
+  - Common files you will see:
+    - `sequences.jsonl` / `sequences_long.jsonl`: per-student interaction sequences
+    - `questions.jsonl`: question metadata
+    - `history_features_lastq*.jsonl`: per-sample “current question + history + features” inputs for LLMs
+    - `pipeline_an*.jsonl`: benchmark test cases / annotations
+    - `human_an_updated.jsonl`: human reference annotations (gold)
 - `scripts/`: runnable scripts (Python)
 
 All JSONL files are **one JSON object per line**.
@@ -62,7 +63,11 @@ If you want to run it on a different dataset, edit the paths in the `__main__` b
 python scripts/compute_history_stats.py
 ```
 
-### 2) Generate benchmark test cases (gold pipeline)
+For XES3G5M, please use the XES3G5M-specific concept segmentation function shown at the top of `scripts/compute_history_stats.py` (currently commented out). The active implementation is for MOOCRadar.
+
+For XES3G5M, `history_features_lastq.jsonl` is the full history-input file. Its first 1,000 rows correspond to `human_an_updated.jsonl` (LongTutor-Gold), while `history_features_lastq_scale.jsonl` is the remaining 2,437 rows used for the scaled/synthetic evaluation.
+
+### 2) Generate benchmark test cases (synthetic pipeline)
 
 `scripts/gpt_memory_diagnose.py` generates benchmark items (memory queries + diagnosis/strategy + teaching content) from history features.
 
@@ -74,6 +79,7 @@ python scripts/gpt_memory_diagnose.py \
 ```
 
 Notes:
+
 - `--resume True` (default) appends and skips finished keys.
 - `--optimize` enables an additional “optimizer” pass.
 
@@ -81,10 +87,12 @@ Notes:
 
 `scripts/eval_ai_tutor.py` runs a tutor model against the test cases.
 
+For the 1,000 human-annotated LongTutor-Gold samples:
+
 ```bash
 python scripts/eval_ai_tutor.py \
-	--input data/XES3G5M/history_features_lastq_scale.jsonl \
-	--tests data/XES3G5M/pipeline_an_scale.jsonl \
+	--input data/XES3G5M/history_features_lastq.jsonl \
+	--tests data/XES3G5M/human_an_updated.jsonl \
 	--output data/XES3G5M/preds.jsonl \
 	--model gpt-5 \
 	--temperature 0 \
@@ -105,6 +113,7 @@ python scripts/compute_ai_tutor_eval_metrics.py \
 ```
 
 The script prints a JSON summary including:
+
 - Memory accuracy (overall and by memory-query type)
 - Diagnosis accuracy and macro-F1
 - Teaching quality scores (LLM-graded) and ROUGE-L
@@ -118,6 +127,7 @@ The script prints a JSON summary including:
 
 - Many scripts default to `--resume True` and append to existing output JSONL files.
 - When re-running, delete the existing output file if you want a clean run.
+- XES3G5M uses sequences of length 200: the final item is the current question and the previous 199 items are the history input. The `L=100` statement in the paper is a typo/oversight; please follow the released scripts as the authoritative setting.
 
 ## License
 
